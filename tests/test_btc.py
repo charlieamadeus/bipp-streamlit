@@ -1,9 +1,103 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from bipp import btc
+
+
+def test_credit_population_partitions_instruments_and_preserves_input():
+    credit = pd.DataFrame({
+        "instrument": ["Senior Notes due 2030", "Secured convertible notes",
+                       "Demand Grid Promissory Note (Applied Digital)",
+                       "Parker Hannifin Promissory Note", "Unsecured bank facility",
+                       "Residual value guarantee", "Senior secured notes",
+                       "Lease", "Term loan facility (AMD backstop)"],
+        "type": ["Bond", "Convertible", "Credit facility", "Credit facility",
+                 "Credit facility", "Other", "Bond", "Lease", "Credit facility"],
+        "seniority": ["unsecured", "secured", "unsecured", "unsecured",
+                      "unsecured", "unsecured", "secured", "other", "unsecured"],
+        "size_musd": range(1, 10),
+        "row_id": range(9),
+    }, index=[0] * 9)  # A duplicate source index must not create overlaps.
+    before = credit.copy(deep=True)
+    groups = btc.split_credit_population(credit)
+    assert groups.headline.row_id.tolist() == [4, 6, 7, 8]
+    assert groups.unsecured_convertible.row_id.tolist() == [0, 1, 2, 3]
+    assert groups.contingent.row_id.tolist() == [5]
+    assert sorted(pd.concat(groups).row_id) == list(range(9))
+    assert sum(frame.size_musd.sum() for frame in groups) == credit.size_musd.sum()
+    pd.testing.assert_frame_equal(before, credit)
+    # Existing secured-only filtering works independently on either population.
+    assert groups.headline.query("seniority == 'secured'").row_id.tolist() == [6]
+    assert groups.unsecured_convertible.query("seniority == 'secured'").row_id.tolist() == [1]
+
+
+@pytest.mark.parametrize("label", [
+    "Credit facility backed by promissory notes",
+    "Collateral includes promissory notes", "Proceeds refinance promissory notes",
+    "Term loan (refinances senior unsecured notes)",
+    "Facility; other deal: convertible notes", "Unsecured loan against notes",
+    "Other deals include promissory notes", "Assets include promissory notes",
+])
+def test_credit_population_does_not_reclassify_other_deals_in_prose(label):
+    frame = pd.DataFrame({"instrument": [label], "type": ["Credit facility"],
+                          "seniority": ["unsecured"]})
+    groups = btc.split_credit_population(frame)
+    assert len(groups.headline) == 1
+    assert groups.unsecured_convertible.empty
+
+
+@pytest.mark.parametrize("missing", ["instrument", "type", "seniority"])
+def test_credit_population_missing_columns_are_conservative(missing):
+    frame = pd.DataFrame({"instrument": [None, "Promissory Note", "Other debt"],
+                          "type": [" Convertible ", None, "Bond"],
+                          "seniority": [None, "UNSECURED", None]}).drop(columns=missing)
+    groups = btc.split_credit_population(frame)
+    expected = {"instrument": [0], "type": [1], "seniority": [0]}[missing]
+    assert groups.unsecured_convertible.index.tolist() == expected
+    assert sum(len(part) for part in groups) == len(frame)
+    assert groups.contingent.empty
+
+
+def test_credit_population_empty_and_unknown_rows_remain_available():
+    empty = btc.split_credit_population(pd.DataFrame())
+    assert all(part.empty for part in empty)
+    frame = pd.DataFrame({"instrument": ["Senior Notes", None],
+                          "type": ["Bond", None], "seniority": [None, None]})
+    groups = btc.split_credit_population(frame)
+    pd.testing.assert_frame_equal(groups.headline, frame)
+    assert groups.unsecured_convertible.empty
+
+
+def test_population_helper_does_not_change_existing_debt_defaults():
+    frame = pd.DataFrame({"instrument": ["Senior Notes", "Convertible Notes"],
+                          "type": ["Bond", "Convertible"],
+                          "seniority": ["unsecured", "secured"],
+                          "issued": ["2024-01-01"] * 2, "size_musd": [100., 200.]})
+    assert len(btc.debt_in_btc(frame, make_history())) == 2
+    assert btc.debt_coverage(frame)["rows_shown"] == 2
+    assert btc.split_credit_population(frame).headline.empty
+
+
+def test_nov9_tracker_population_reconciles_every_row_and_amount():
+    archive = pd.read_csv(Path(__file__).parents[1] / "data/history/credit.csv")
+    # Fixed observation, independent of future daily snapshots appended here.
+    frame = archive[pd.to_datetime(archive.as_of_date, utc=True).eq(
+        pd.Timestamp("2026-11-09", tz="UTC"))]
+    groups = btc.split_credit_population(frame)
+    assert [len(part) for part in groups] == [96, 47, 0]
+    assert [part.size_musd.sum() for part in groups] == pytest.approx(
+        [268738.19, 74731.0, 0.0])
+    combined = pd.concat(groups).sort_index()
+    pd.testing.assert_frame_equal(combined, frame.sort_index())
+    assert len(groups.unsecured_convertible.query("seniority == 'secured'")) == 2
+    assert len(groups.headline.query("seniority == 'unsecured'")) == 5
+    notes = groups.unsecured_convertible.query("type == 'Credit facility'")
+    assert notes.size_musd.sum() == 105.0
+    assert len(notes) == 2
 
 
 def make_history() -> pd.Series:
