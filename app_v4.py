@@ -27,6 +27,21 @@ from bipp.theme import MONEY, PLOT_CONFIG, POWER, fact
 
 BASKET = {"H100": 0.5, "H200": 0.3, "B200": 0.2}
 CREDIT_LABEL = "Cumulative committed credit, as listed by CCIR"
+GUARANTEE_VIEW = "Contingent guarantees"
+
+
+def credit_words(view: str = "") -> dict:
+    """The nouns the credit card, chart and text use for the selected population.
+    Guarantees are promises, not committed credit, so they get their own words.
+    Every other population keeps the committed-credit wording."""
+    if view == GUARANTEE_VIEW:
+        return dict(label="Contingent guarantees, as listed by CCIR",
+                    line="Cumulative contingent guarantees, as listed by CCIR",
+                    noun="guarantees", one="guarantee", runoff="no run-off", marked_tail="")
+    return dict(label=CREDIT_LABEL, line=CREDIT_LABEL, noun="commitments", one="commitment",
+                runoff="no principal run-off", marked_tail=" with no principal run-off")
+
+
 SURFACE = dict(operator_tier="T2", form_factor="SXM", interruptibility="GTD",
                commitment_term="OnDemand", region="ALL")
 # interruptibility="GTD", not "ALL". The page says "on demand", and pooling
@@ -276,14 +291,15 @@ def card_produce(tokens, latest_btc, btc_date) -> None:
                 unsafe_allow_html=True)
 
 
-def card_borrow(credit, stack) -> None:
+def card_borrow(credit, stack, view: str = "") -> None:
+    words = credit_words(view)
     if stack.empty:
-        st.markdown(fact("n/a", CREDIT_LABEL, "no dated commitments in this selection"),
+        st.markdown(fact("n/a", words["label"], f"no dated {words['noun']} in this selection"),
                     unsafe_allow_html=True)
         return
     share = stack["share_at_issue"].sum()
-    foot = f"{len(stack)} dated listed commitments; sum of issuance-day shares"
-    st.markdown(fact(f"{share * 100:,.1f}%", CREDIT_LABEL, foot),
+    foot = f"{len(stack)} dated listed {words['noun']}; sum of issuance-day shares"
+    st.markdown(fact(f"{share * 100:,.1f}%", words["label"], foot),
                 unsafe_allow_html=True)
 
 
@@ -363,21 +379,22 @@ def _day(ts) -> str:
     return f"{ts.day} {ts:%B %Y}"
 
 
-def chart_stack(shares) -> go.Figure:
+def chart_stack(shares, view: str = "") -> go.Figure:
     """Two readings of one pile of debt. The gap is the message, so both lines
     carry a legend entry and an end label rather than relying on colour alone."""
     figure = go.Figure()
     if shares.empty:
         return figure
+    words = credit_words(view)
     committed = shares["committed"] * 100
     marked = shares["marked"] * 100
     figure.add_trace(go.Scatter(
-        x=shares["date"], y=committed, mode="lines", name=CREDIT_LABEL,
+        x=shares["date"], y=committed, mode="lines", name=words["line"],
         line=dict(width=2.2, color=POWER, shape="hv"),
         fill="tozeroy", fillcolor="rgba(57,135,229,0.09)",
     ))
     figure.add_trace(go.Scatter(
-        x=shares["date"], y=marked, mode="lines", name="Listed commitments / Bitcoin market cap on each day (no principal run-off)",
+        x=shares["date"], y=marked, mode="lines", name=f"Listed {words['noun']} / Bitcoin market cap on each day ({words['runoff']})",
         line=dict(width=1.8, color=MONEY),
     ))
     for series, colour in ((committed, POWER), (marked, MONEY)):
@@ -474,7 +491,7 @@ def main() -> None:
             card_produce(tokens, latest_btc, btc_date)
     with slots[3]:
         with st.container(border=True):
-            card_borrow(selected_credit, stack)
+            card_borrow(selected_credit, stack, credit_view)
 
     # -------------------------------------------------------- purchasing power
     st.subheader("Is it buying more, or less")
@@ -510,7 +527,8 @@ def main() -> None:
         st.markdown(BASKET_NOTE)
 
     # ------------------------------------------------------------------ stack
-    st.subheader(CREDIT_LABEL)
+    words = credit_words(credit_view)
+    st.subheader(words["label"])
     st.caption("Selected population: " + credit_view
                + (" including secured convertible debt" if include_unsecured and credit_view == "Secured only"
                   else " plus optional unsecured/convertible debt" if include_unsecured and credit_view == "Core listed commitments" else ""))
@@ -518,15 +536,15 @@ def main() -> None:
         st.info("Contingent guarantees are promises, not drawn loans. This view stays separate from listed credit commitments.")
     if not stack.empty:
         st.markdown(
-            '<p class="dek">Listed commitments since 2023, read two ways. Blue adds each '
-            "commitment's share of Bitcoin market cap on its issuance day. Those shares "
+            f'<p class="dek">Listed {words["noun"]} since 2023, read two ways. Blue adds each '
+            f"{words['one']}'s share of Bitcoin market cap on its issuance day. Those shares "
             'have different denominators; their sum has no single market-cap denominator. '
             "Orange divides cumulative listed dollars by Bitcoin market cap on each plotted day, "
-            'assuming no principal run-off. Neither line measures outstanding loans.</p>',
+            f'assuming {words["runoff"]}. Neither line measures outstanding loans.</p>',
             unsafe_allow_html=True,
         )
         shares = btc_history.debt_share_series(stack, history)
-        st.plotly_chart(theme.chart(chart_stack(shares), 340, right=62),
+        st.plotly_chart(theme.chart(chart_stack(shares, credit_view), 340, right=62),
                         use_container_width=True, config=PLOT_CONFIG)
 
         committed = shares["committed"].iloc[-1] * 100
@@ -542,11 +560,11 @@ def main() -> None:
         spread = (shares["marked"] - shares["committed"]) * 100
         peak_at = spread.abs().idxmax()
         crossings = spread[(spread.shift() * spread) < 0]
-        headline = (f'{CREDIT_LABEL}: <b>{committed:.1f}% summed issuance-day shares</b>. '
+        headline = (f'{words["label"]}: <b>{committed:.1f}% summed issuance-day shares</b>. '
                     f"Using Bitcoin market cap on {_day(shares['date'].iloc[-1])}, listed "
-                    f"commitments with no principal run-off are <b>{marked:.1f}%</b>.")
+                    f"{words['noun']}{words['marked_tail']} are <b>{marked:.1f}%</b>.")
 
-        aside = (f"The gap is {abs(gap):.1f} percentage points. These compare cumulative listed commitments, "
+        aside = (f"The gap is {abs(gap):.1f} percentage points. These compare cumulative listed {words['noun']}, "
                  f'not a current loan balance. No drawdown, repayment, amortisation or refinancing is netted. '
                  f'Widest gap in this selection: {abs(spread[peak_at]):.1f} points on '
                  f'{_day(shares["date"].iloc[peak_at])}.')
@@ -577,7 +595,7 @@ def main() -> None:
             unsafe_allow_html=True,
         )
     else:
-        st.info("No dated commitments since 2023 are available in this selected population.")
+        st.info(f"No dated {words['noun']} since 2023 are available in this selected population.")
         cov = btc_history.debt_coverage(selected_credit, exclude_contingent=False)
         st.caption(f"Coverage: 0 of {cov['rows_total']} selected rows. "
                    + "; ".join(f"{n} rows {reason}" for reason, (n, _) in cov["excluded"].items() if n))
