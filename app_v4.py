@@ -26,6 +26,7 @@ from bipp.pipeline import fetch_coinbase_btc_usd, fetch_ornn_panel
 from bipp.theme import MONEY, PLOT_CONFIG, POWER, fact
 
 BASKET = {"H100": 0.5, "H200": 0.3, "B200": 0.2}
+CREDIT_LABEL = "Cumulative committed credit, as listed by CCIR"
 SURFACE = dict(operator_tier="T2", form_factor="SXM", interruptibility="GTD",
                commitment_term="OnDemand", region="ALL")
 # interruptibility="GTD", not "ALL". The page says "on demand", and pooling
@@ -125,7 +126,8 @@ REQUIRED = {
                          "attach_btc", "select_surface", "INDICATIVE_BELOW"]),
     "bipp.btc": (btc_history, ["debt_in_btc", "debt_share_series", "debt_coverage",
                                "supply_at", "parse_issue_date", "split_contingent",
-                               "SUPPLY_FALLBACK_DATE", "fetch_daily", "price_at"]),
+                               "SUPPLY_FALLBACK_DATE", "fetch_daily", "price_at",
+                               "split_credit_population"]),
     "bipp.ccir_pages": (ccir_pages, ["CHIPS", "OWN_KEYS", "fetch_credit",
                                      "fetch_hardware", "frontier_models"]),
     "bipp.store": (store, ["merge_rates", "merge_ornn", "read"]),
@@ -276,51 +278,73 @@ def card_produce(tokens, latest_btc, btc_date) -> None:
 
 def card_borrow(credit, stack) -> None:
     if stack.empty:
-        st.markdown(fact("n/a", "Of Bitcoin's market cap", "table unavailable"),
+        st.markdown(fact("n/a", CREDIT_LABEL, "no dated commitments in this selection"),
                     unsafe_allow_html=True)
         return
-    views = ["Everything borrowed", "Secured only", "Contingent guarantees"]
-    help_text = (
-        "Money raised against AI computing since 2023. Each deal is measured against "
-        "Bitcoin's whole market capitalisation on the day it was signed, and those shares "
-        "are added up, so a deal's contribution never changes once it is struck."
-    )
-    choice = picker("borrow", views, help_text)
-    if choice == "Contingent guarantees":
-        _, contingent = btc_history.split_contingent(credit)
-        subset = btc_history.debt_in_btc(contingent, load_btc_long(), exclude_contingent=False)
-        share = subset["share_at_issue"].sum() if not subset.empty else 0.0
-        foot = "promised, not drawn"
-    elif choice == "Secured only":
-        secured = stack[stack["seniority"] == "secured"]
-        share = secured["share_at_issue"].sum()
-        foot = f"{len(secured)} loans with collateral"
-    else:
-        share = stack["cumulative_share"].iloc[-1]
-        foot = f"{stack['cumulative_btc'].iloc[-1] / 1e6:.2f}M BTC, {len(stack)} deals"
-    st.markdown(fact(f"{share * 100:,.1f}%", "Of Bitcoin's market cap", foot),
+    share = stack["share_at_issue"].sum()
+    foot = f"{len(stack)} dated listed commitments; sum of issuance-day shares"
+    st.markdown(fact(f"{share * 100:,.1f}%", CREDIT_LABEL, foot),
                 unsafe_allow_html=True)
+
+
+def select_credit(credit, view="Core listed commitments", include_unsecured=False):
+    populations = btc_history.split_credit_population(credit)
+    if view == "Contingent guarantees":
+        return populations.contingent
+    selected = populations.headline
+    if include_unsecured:
+        # Select original positions rather than concatenate groups, preserving
+        # source order even when indices are duplicated.
+        selected, _ = btc_history.split_contingent(credit)
+    if view == "Secured only":
+        rank = (selected["seniority"].fillna("").astype(str).str.strip().str.lower()
+                if "seniority" in selected else pd.Series("", index=selected.index))
+        return selected[rank.eq("secured")]
+    return selected
 
 
 # ------------------------------------------------------------------- charts
 
+def _power_observations(frame) -> pd.DataFrame:
+    """Keep observed, finite positive daily values; never fill a missing date."""
+    if frame is None or frame.empty:
+        return pd.DataFrame(columns=["as_of_date", "compute_per_btc"])
+    clean = frame[["as_of_date", "compute_per_btc"]].copy()
+    clean["as_of_date"] = pd.to_datetime(clean["as_of_date"], utc=True, errors="coerce").dt.normalize()
+    clean["compute_per_btc"] = pd.to_numeric(clean["compute_per_btc"], errors="coerce")
+    clean = clean.dropna()
+    clean = clean[clean["compute_per_btc"].map(lambda v: math.isfinite(v) and v > 0)]
+    return clean.sort_values("as_of_date").drop_duplicates("as_of_date", keep="last")
+
+
+def power_basis(series, ornn) -> tuple[list, str]:
+    ccir_observed, ornn_observed = _power_observations(series), _power_observations(ornn)
+    available = [("CCIR advertised prices", ccir_observed, POWER, 2.9),
+                 ("Ornn marketplace index", ornn_observed, MONEY, 1.5)]
+    available = [item for item in available if not item[1].empty]
+    common = (pd.Index(ccir_observed["as_of_date"]).intersection(ornn_observed["as_of_date"]))
+    anchor = common.min() if len(common) else None
+    if anchor is not None:
+        note = f"Both observed series are rebased to 100 on {_day(anchor)}, a shared observation date."
+    elif len(available) > 1:
+        note = "No shared observation date: each series is rebased to its own first observation. Levels are not aligned across sources."
+    elif available:
+        note = f"Only {available[0][0]} is available, rebased to its first observation."
+    else:
+        note = "No positive observed compute values are available."
+    lines = []
+    for name, frame, colour, width in available:
+        base = frame.loc[frame["as_of_date"] == anchor, "compute_per_btc"].iloc[0] if anchor is not None else frame["compute_per_btc"].iloc[0]
+        label = name if anchor is not None or len(available) == 1 else f"{name} (own start = 100)"
+        lines.append((label, frame["as_of_date"], 100 * frame["compute_per_btc"] / base, colour, width))
+    return lines, note
+
+
 def chart_power(series, ornn) -> go.Figure:
-    join = series["as_of_date"].iloc[0]
     figure = go.Figure()
-    lines = [("Advertised prices", series["as_of_date"],
-              100 * series["compute_per_btc"] / series["compute_per_btc"].iloc[0], POWER, 2.9)]
-
-    if ornn is not None and not ornn.empty:
-        anchor = ornn[ornn["as_of_date"] <= join]
-        if not anchor.empty:
-            # Both rebased to the day the newer record starts, so the older line
-            # carries the history before it and the two meet at 100 on the join.
-            lines.append(("Marketplace index", ornn["as_of_date"],
-                          100 * ornn["compute_per_btc"] / anchor["compute_per_btc"].iloc[-1],
-                          MONEY, 1.5))
-
+    lines, _ = power_basis(series, ornn)
     for name, x, y, colour, width in lines:
-        figure.add_trace(go.Scatter(x=x, y=y, name=name, mode="lines",
+        figure.add_trace(go.Scatter(x=x, y=y, name=name, mode="lines+markers", connectgaps=False,
                                     line=dict(width=width, color=colour)))
         figure.add_trace(go.Scatter(
             x=[x.iloc[-1]], y=[y.iloc[-1]], mode="markers+text",
@@ -342,16 +366,18 @@ def _day(ts) -> str:
 def chart_stack(shares) -> go.Figure:
     """Two readings of one pile of debt. The gap is the message, so both lines
     carry a legend entry and an end label rather than relying on colour alone."""
+    figure = go.Figure()
+    if shares.empty:
+        return figure
     committed = shares["committed"] * 100
     marked = shares["marked"] * 100
-    figure = go.Figure()
     figure.add_trace(go.Scatter(
-        x=shares["date"], y=committed, mode="lines", name="Committed at signing",
+        x=shares["date"], y=committed, mode="lines", name=CREDIT_LABEL,
         line=dict(width=2.2, color=POWER, shape="hv"),
         fill="tozeroy", fillcolor="rgba(57,135,229,0.09)",
     ))
     figure.add_trace(go.Scatter(
-        x=shares["date"], y=marked, mode="lines", name="Marked to Bitcoin today",
+        x=shares["date"], y=marked, mode="lines", name="Listed commitments / Bitcoin market cap on each day (no principal run-off)",
         line=dict(width=1.8, color=MONEY),
     ))
     for series, colour in ((committed, POWER), (marked, MONEY)):
@@ -403,6 +429,9 @@ def main() -> None:
             st.error(f"Could not load compute rates: {exc}")
             st.stop()
 
+    if panel.empty or "as_of_date" not in panel or pd.to_datetime(panel["as_of_date"], errors="coerce").dropna().empty:
+        st.info("No dated compute rates are available.")
+        return
     first, last = panel["as_of_date"].min().date(), panel["as_of_date"].max().date()
     if archive_only:
         st.warning(f"Live CCIR compute rates are unavailable. Showing archived rates through {last:%Y-%m-%d}.")
@@ -415,10 +444,23 @@ def main() -> None:
         st.error(f"Could not build the compute basket: {exc}")
         st.stop()
 
+    if series.empty:
+        st.info("No complete compute basket observations are available.")
+        return
     latest_btc = float(series["btc_usd"].iloc[-1])
     btc_date = series["as_of_date"].iloc[-1].date()
     hardware, tokens, credit = load_hardware(), load_tokens(), load_credit()
-    stack = btc_history.debt_in_btc(credit, load_btc_long()) if not credit.empty else pd.DataFrame()
+    credit_view = st.selectbox("Listed credit population", ["Core listed commitments", "Secured only", "Contingent guarantees"])
+    include_unsecured = st.toggle("Include unsecured notes and convertible debt", value=False,
+                                  disabled=credit_view == "Contingent guarantees",
+                                  help="Adds optional notes and convertible debt before applying the view. Secured only retains secured instruments, including secured convertibles when enabled. Guarantees remain separate.")
+    selected_credit = select_credit(credit, credit_view, include_unsecured)
+    st.caption(f"Credit card, chart and coverage use: {credit_view.lower()}"
+               + (" plus secured convertible debt; unsecured instruments stay excluded." if include_unsecured and credit_view == "Secured only"
+                  else " plus unsecured notes and convertible debt." if include_unsecured and credit_view == "Core listed commitments" else ".")
+               + " Core excludes unsecured notes, convertible debt and contingent guarantees. Listed collateral types vary; this is not a total of GPU-backed loans.")
+    history = load_btc_long() if not selected_credit.empty else pd.Series(dtype=float)
+    stack = btc_history.debt_in_btc(selected_credit, history, exclude_contingent=False) if not selected_credit.empty else pd.DataFrame()
 
     slots = st.columns(4, gap="medium")
     with slots[0]:
@@ -432,46 +474,58 @@ def main() -> None:
             card_produce(tokens, latest_btc, btc_date)
     with slots[3]:
         with st.container(border=True):
-            card_borrow(credit, stack)
+            card_borrow(selected_credit, stack)
 
     # -------------------------------------------------------- purchasing power
     st.subheader("Is it buying more, or less")
     st.markdown(
         '<p class="dek">A GPU-hour is one hour of one AI chip, rented from a data centre. '
-        'Both lines start at 100, so only the change matters. Rising means a Bitcoin '
+        'CCIR and Ornn are separate observed price series. Rising means a Bitcoin '
         'commands more computing power than it did.</p>',
         unsafe_allow_html=True,
     )
     ornn = load_ornn()
     st.plotly_chart(theme.chart(chart_power(series, ornn), 360),
                     use_container_width=True, config=PLOT_CONFIG)
+    st.caption(power_basis(series, ornn)[1] + " Full available histories are shown separately; the sources are not spliced into one index.")
+    st.caption("Illustrative basket: 50% H100, 30% H200, 20% B200. These weights are unmeasured judgment, not observed rental shares.")
 
-    split = btc_history.decompose(series["compute_per_btc"], series["btc_usd"],
-                                  series["hardware_basket"])
-    direction = "more" if split["purchasing_power_pct"] >= 0 else "less"
-    driver = "Bitcoin moving" if split["driver"] == "money" else "compute prices moving"
-    st.markdown(
-        f'<div class="readout">Over the last {len(series)} days one Bitcoin buys '
-        f'<b>{abs(split["purchasing_power_pct"]):.1f}% {direction}</b> computing power.'
-        f'<span class="aside">Bitcoin moved {split["btc_pct"]:+.1f}% and compute '
-        f'{split["compute_price_pct"]:+.1f}%, so this is mostly {driver}.</span></div>',
-        unsafe_allow_html=True,
-    )
+    try:
+        split = btc_history.decompose(series["compute_per_btc"], series["btc_usd"],
+                                      series["hardware_basket"])
+    except ValueError:
+        st.info("At least two valid CCIR observations with a nonzero starting value are needed to describe a change.")
+    else:
+        direction = "more" if split["purchasing_power_pct"] >= 0 else "less"
+        driver = "Bitcoin moving" if split["driver"] == "money" else "compute prices moving"
+        st.markdown(
+            f'<div class="readout">From {_day(series["as_of_date"].iloc[0])} to {_day(series["as_of_date"].iloc[-1])}, '
+            f'the CCIR basket gives one Bitcoin <b>{abs(split["purchasing_power_pct"]):.1f}% {direction}</b> computing power.'
+            f'<span class="aside">Bitcoin moved {split["btc_pct"]:+.1f}% and compute '
+            f'{split["compute_price_pct"]:+.1f}%, so this is mostly {driver}.</span></div>',
+            unsafe_allow_html=True,
+        )
 
     with st.expander("Why 50/30/20, and what that basket hides"):
         st.markdown(BASKET_NOTE)
 
     # ------------------------------------------------------------------ stack
+    st.subheader(CREDIT_LABEL)
+    st.caption("Selected population: " + credit_view
+               + (" including secured convertible debt" if include_unsecured and credit_view == "Secured only"
+                  else " plus optional unsecured/convertible debt" if include_unsecured and credit_view == "Core listed commitments" else ""))
+    if credit_view == "Contingent guarantees":
+        st.info("Contingent guarantees are promises, not drawn loans. This view stays separate from listed credit commitments.")
     if not stack.empty:
-        st.subheader("What the buildout borrowed, measured in Bitcoin")
         st.markdown(
-            '<p class="dek">Data centres are built with debt. The borrowing CCIR records '
-            'against AI computing since 2023, read two ways. Blue is what each deal was '
-            'worth against the whole of Bitcoin on the day it was signed, added up and then '
-            'left alone. Orange is all of it measured against Bitcoin today.</p>',
+            '<p class="dek">Listed commitments since 2023, read two ways. Blue adds each '
+            "commitment's share of Bitcoin market cap on its issuance day. Those shares "
+            'have different denominators; their sum has no single market-cap denominator. '
+            "Orange divides cumulative listed dollars by Bitcoin market cap on each plotted day, "
+            'assuming no principal run-off. Neither line measures outstanding loans.</p>',
             unsafe_allow_html=True,
         )
-        shares = btc_history.debt_share_series(stack, load_btc_long())
+        shares = btc_history.debt_share_series(stack, history)
         st.plotly_chart(theme.chart(chart_stack(shares), 340, right=62),
                         use_container_width=True, config=PLOT_CONFIG)
 
@@ -482,22 +536,19 @@ def main() -> None:
         # lines, so the gap cannot attribute itself. What it measures is where
         # Bitcoin's market cap sits now against the deal-size-weighted level
         # that prevailed when the money was raised.
-        below = "below" if gap > 0 else "above"
-
         # The widest the two readings have ever been apart, and the last time
         # they swapped places. Both are computed, never written down, because
         # the answer changes every time Bitcoin moves.
         spread = (shares["marked"] - shares["committed"]) * 100
         peak_at = spread.abs().idxmax()
         crossings = spread[(spread.shift() * spread) < 0]
-        headline = (f'Signed at the time, the buildout borrowed '
-                    f"<b>{committed:.1f}% of Bitcoin</b>. Against Bitcoin today the same "
-                    f"debt is <b>{marked:.1f}%</b>.")
+        headline = (f'{CREDIT_LABEL}: <b>{committed:.1f}% summed issuance-day shares</b>. '
+                    f"Using Bitcoin market cap on {_day(shares['date'].iloc[-1])}, listed "
+                    f"commitments with no principal run-off are <b>{marked:.1f}%</b>.")
 
-        aside = (f"The gap is {abs(gap):.1f} points. It says Bitcoin's market cap today sits "
-                 f'{below} the deal-weighted level that prevailed when this money was raised. '
-                 f'Borrowing moves both lines, so the gap on its own does not say which grew '
-                 f'faster. Widest it has been: {abs(spread[peak_at]):.1f} points on '
+        aside = (f"The gap is {abs(gap):.1f} percentage points. These compare cumulative listed commitments, "
+                 f'not a current loan balance. No drawdown, repayment, amortisation or refinancing is netted. '
+                 f'Widest gap in this selection: {abs(spread[peak_at]):.1f} points on '
                  f'{_day(shares["date"].iloc[peak_at])}.')
         if len(crossings):
             aside += (f' The two readings last swapped places in '
@@ -506,13 +557,16 @@ def main() -> None:
         # Coverage stated on the page, not assumed. Silently dropping rows that
         # failed to parse once cut this chart to 53% of the tracker while the
         # text claimed it showed everything.
-        cov = btc_history.debt_coverage(credit)
-        aside += (f' Covers {cov["rows_shown"]} of the {cov["rows_total"]} rows CCIR records '
-                  f'and ${cov["usd_shown"] / 1000:,.0f}B of ${cov["usd_total"] / 1000:,.0f}B.')
+        cov = btc_history.debt_coverage(selected_credit, exclude_contingent=False)
+        aside += (f' Covers {len(stack)} of the {cov["rows_total"]} rows in this selected population '
+                  f'and ${stack["size_musd"].sum() / 1000:,.1f}B of ${cov["usd_total"] / 1000:,.1f}B.')
         parts = [f'${usd / 1000:,.1f}B {reason}' for reason, (n, usd) in cov["excluded"].items()
                  if n]
         if parts:
             aside += ' Left out: ' + '; '.join(parts) + '.'
+        missing_amounts = cov["rows_shown"] - len(stack)
+        if missing_amounts:
+            aside += f' {missing_amounts} otherwise dated rows have no usable amount.'
         vague = sum(v for k, v in cov["precision"].items() if k != "day")
         if vague:
             aside += (f' {vague} included rows carry only a month or a year for their issue '
@@ -522,6 +576,11 @@ def main() -> None:
             f'<span class="aside">{aside}</span></div>',
             unsafe_allow_html=True,
         )
+    else:
+        st.info("No dated commitments since 2023 are available in this selected population.")
+        cov = btc_history.debt_coverage(selected_credit, exclude_contingent=False)
+        st.caption(f"Coverage: 0 of {cov['rows_total']} selected rows. "
+                   + "; ".join(f"{n} rows {reason}" for reason, (n, _) in cov["excluded"].items() if n))
 
     # ------------------------------------------------------------- fine print
     ornn_first = ornn["as_of_date"].min().date() if ornn is not None and not ornn.empty else "the live window"
@@ -539,15 +598,10 @@ story about that chip rather than about computing power. So three are blended:
 
 **basket price = 0.5 x H100 + 0.3 x H200 + 0.2 x B200**
 
-The weights lean towards H100 because it is still the most widely deployed, and
-away from B200 because it was scarce for most of the period.
-
-**The weights are reasoned, not measured.** Nobody publishes how many of each
-chip are actually rented, so 50/30/20 is a judgement, not an observation. It is
-the softest assumption on this page, and if real deployment shares are ever
-published they should replace it. Meanwhile the first card lets you pick any
-single chip and see the difference: H100 alone and B200 alone sit about 70%
-apart.
+**The 50/30/20 weights are illustrative, unmeasured judgment.** They are not
+observed rental shares, deployment shares or a measured industry mix. The
+result depends on those choices. The first card also lets you inspect a single
+chip; no weighting choice is reranked or fitted to the resulting trend.
 
 One technical note. The basket averages *prices* and then converts, which is how
 a price index normally works. Averaging the *hours* instead gives a slightly
@@ -585,40 +639,42 @@ fixed quantity of money buys is one way of watching that race.
 
 SOURCES = """
 **Compute rates** are CCIR (ccir.io) advertised prices, US dollars per chip per
-hour, neocloud SXM, guaranteed on demand, published each morning. Guaranteed
-rather than pooled with interruptible capacity: spot GPUs can be evicted and
-price about a third cheaper, so blending them would make the number depend on
-the spot share of the panel. The headline is shown to two significant figures
-with the panel's own interquartile range beside it, because providers disagree
-by roughly forty percent about the same product on the same day. The record here runs
-{first} to {last}. It begins three weeks after Bitcoin's 2026-06-30 low, which is
-why the marketplace index is drawn alongside: it reaches back to {ornn_first} and
-can see either side of that low. We keep that series locally; Ornn's public feed
-only holds three months.
+hour, neocloud SXM, guaranteed on demand. Interruptible capacity is excluded
+because it is a different product. The headline shows whole GPU-hours, with
+the panel's interquartile range where available. The CCIR record here runs
+{first} to {last}. Ornn marketplace observations begin at {ornn_first} when
+available. These are separate price observations, not a continuous history of
+one identical market. Each keeps its available dates. A shared observed date
+sets the common rebase when one exists; otherwise the chart explicitly uses
+each series' own starting observation. No value is borrowed from an earlier
+Ornn day to manufacture a shared base. Lines connect observations for display;
+they do not establish prices on unobserved dates.
 
 **Card prices** are transacted secondary-market medians. Samples are thin, often
 under ten sales in 90 days.
 
 **Token prices** are posted output prices, not model quality and not a measure of
-intelligence. Only four of 63 tracked models have changed price since the record
-began on 2026-07-03, so there is a level here but no trend yet.
+intelligence. The card reports available prices; it does not establish a trend.
 
-**Borrowing** is CCIR's compute-debt tracker, and the chart states its own
-coverage rather than implying it shows everything. Three rows name an
-incremental tranche or an upsized facility, $4.1B in total, about 1.2% of the
-plotted stack; whether those sit on top of the parent loan or inside it cannot
-be told from the table. No duplicated issuer-and-instrument pair appears in the
-175 rows.
+**Cumulative committed credit, as listed by CCIR** uses the source's listed
+notionals. It does not deduplicate amendments, incremental tranches, upsizes or
+refinancings into unique facilities. A listed-row total can overlap economically.
+The default core population excludes unsecured notes, all convertible debt and
+contingent guarantees. Unsecured notes and convertible debt can be added with
+an optional toggle, off by default. Guarantees have a separate view; the
+secured-only view also remains available. Its optional toggle admits secured
+convertibles while continuing to exclude unsecured instruments. Missing or
+unclassified seniority does not qualify for the secured view. None of these categories establishes
+that every instrument is secured by GPUs. Coverage is calculated for the
+selected population, with missing dates and other exclusions stated there.
 
-Two limits are larger than that. Notional is the amount at close, not the drawn
-balance: nothing here models drawdown, amortisation, repayment or refinancing,
-so this is issuance, not debt outstanding. And "borrowing against AI computing"
-covers instruments that are not economically alike, from GPU-collateralised
-facilities to campus securitisations, corporate convertibles and unsecured
-notes. Read the total as a financing footprint, not as compute-backed debt.
-
-An earlier version of this note claimed eight rows and $8.1B. That figure did
-not survive being measured and has been replaced by the one above.
+The blue line sums notional divided by Bitcoin market cap at each issue date.
+It has no single denominator and is not a percentage of Bitcoin's current
+market cap. The orange line divides cumulative listed notional by Bitcoin
+market cap on each day, assuming no principal run-off. Neither measures drawn
+balances or outstanding loans. Nothing models drawdown, amortisation,
+repayment, cancellation or refinancing. Month-only and year-only issue dates
+land on the first day of that period.
 
 Compute data: CCIR (ccir.io). Marketplace index: Ornn OCPI. Bitcoin price:
 Coinbase. Supply: computed from block height. Not investment advice.
