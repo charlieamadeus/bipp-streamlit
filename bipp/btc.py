@@ -13,6 +13,7 @@ import json
 from urllib.request import Request, urlopen
 
 import re
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -142,6 +143,66 @@ def split_contingent(credit: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         is_debt = pd.Series(False, index=credit.index)
     flag = names_a_guarantee & ~is_debt
     return credit[~flag].copy(), credit[flag].copy()
+
+
+class CreditPopulation(NamedTuple):
+    headline: pd.DataFrame
+    unsecured_convertible: pd.DataFrame
+    contingent: pd.DataFrame
+
+
+# Some promissory notes are typed Credit facility in the tracker. Match the
+# instrument's leading label, not a reference to notes in collateral, proceeds,
+# or another deal later in its description. The optional words cover labels
+# such as "Demand Grid Promissory Note" and "Parker Hannifin Promissory Note".
+_NOTE_LABEL = re.compile(
+    r"^(?:(?:[\w.-]+\s+){0,4}promissory\s+notes?\b|"
+    r"(?:\d+(?:\.\d+)?%\s+)?(?:senior\s+)?(?:unsecured\s+)?notes?\b)",
+    re.IGNORECASE,
+)
+
+
+def split_credit_population(credit: pd.DataFrame) -> CreditPopulation:
+    """Partition tracker rows without changing dates, ranks, or amounts.
+
+    Contingent rows are separated first using split_contingent's existing
+    semantics. Every typed Convertible (including secured convertibles), and
+    every explicitly unsecured Bond or leading note instrument, is accessible
+    separately. Plain unsecured bank/term/revolving facilities remain headline.
+
+    Missing/null type or seniority never implies a security or an unsecured
+    rank: unclassified rows remain headline unless a known Convertible type or
+    an explicitly unsecured leading note label establishes exclusion. This is
+    a tracker classification, not a collateral audit; prose about other deals
+    does not establish instrument type. split_contingent's documented fallback
+    for older frames without type/instrument columns still applies.
+
+    All three frames preserve columns, row indices and order, including
+    duplicate indices. Their row counts and amount sums reconcile to input.
+    """
+    drawn, contingent = split_contingent(credit)
+
+    def column(name: str) -> pd.Series:
+        if name not in drawn:
+            return pd.Series("", index=drawn.index, dtype="string")
+        return drawn[name].fillna("").astype(str).str.strip().str.lower()
+
+    kind = column("type")
+    rank = column("seniority")
+    label = column("instrument")
+    note = label.str.match(_NOTE_LABEL, na=False)
+    # A facility whose label later mentions a promissory note is still a
+    # facility. Leading qualifiers such as "credit facility backed by" must
+    # not be accepted as the optional issuer words in _NOTE_LABEL.
+    note &= ~label.str.match(
+        r"^(?:credit\s+facility|(?:proceeds|collateral|refinanc\w*|backed|"
+        r"loan|facility|includes?|secured)\b)", na=False)
+    prefix = label.str.split("promissory", n=1).str[0]
+    note &= ~prefix.str.contains(
+        r"\b(?:includes?|backed|collateral|proceeds|refinanc\w*|other|deals?)\b",
+        regex=True, na=False)
+    separate = kind.eq("convertible") | (rank.eq("unsecured") & (kind.eq("bond") | note))
+    return CreditPopulation(drawn[~separate].copy(), drawn[separate].copy(), contingent.copy())
 
 
 # CCIR's `issued` column is prose, not a date field. Real values include

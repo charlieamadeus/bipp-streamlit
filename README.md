@@ -73,7 +73,7 @@ correlation instead.
 
 ## v3: BTC and the cost of compute
 
-`app_v3.py` is the current build. Four panels, in the order they answer things:
+`app_v3.py` is the earlier four-panel build. Its panels show:
 
 1. **Compute per BTC.** The original chart, rebuilt on CCIR with dispersion bands
    and panel-jump quarantine, plus the Ornn leg for the 92 days that reach back
@@ -130,27 +130,25 @@ BTC. Built for spotting trend changes and divergences.
 py -3 -m streamlit run app_v4.py --server.port 8504
 ```
 
-Four facts, a Spark card, and three charts:
+The four cards cover rental hours, hardware, posted output-token prices and listed credit.
 
-- **What one BTC buys right now**: GPU-hours, H100 cards, frontier output tokens,
-  and the share of all Bitcoin borrowed against compute.
-- **Local inference box**: NVIDIA DGX Spark (ASIN B0FWJ16CCH) as Sparks per
-  Bitcoin. Second row under the four datacentre cards. MSRP stub in code plus
-  Amazon Buy Box New forward.
-- **Is it buying more or less.** CCIR's posted-ask series and Ornn's marketplace
-  index layered on one indexed axis, both rebased to the day CCIR's record starts
-  so the Ornn line carries the two months of history CCIR does not have. BTC/USD
-  is not plotted; it appears only in the sentence underneath, which splits the
-  move into its money half and its compute half. Purchasing power is BTC divided
-  by the compute price, so that split is exact.
-- **How much of all Bitcoin the world has borrowed to buy compute.** Every deal
-  converted at the BTC price on its own issue date, cumulative since 2023, as a
-  percentage of circulating supply. Issue-date pricing means the line moves only
-  when someone borrows, never when Bitcoin does.
+- **Compute purchasing power.** CCIR's posted rental prices and Ornn's marketplace
+  index are two separate traces. When both have a common observed date, the chart
+  indexes each to its own value on that date. When none exists, each starts at
+  its own 100. Neither series supplies missing observations for the other.
+  The 50/30/20 H100/H200/B200 weights remain an illustrative assumption.
+- **Cumulative committed credit, as listed by CCIR.** The issue-date series
+  adds each included deal's face amount divided by Bitcoin's estimated market
+  capitalization on its own issue date. The sum has no single denominator.
+  The marked series divides accumulated face amounts by that day's estimated
+  market cap. Neither series tracks repayments, undrawn commitments or the
+  current outstanding balance. Unsecured notes and convertibles are optional
+  and off by default; contingent guarantees have their own view. The remaining
+  population includes multiple forms of financing and is not all GPU collateral.
 
-### The four cards are selectable
+### The first three cards are selectable
 
-Each card in the top strip picks its own subject, so anything CCIR prices can be
+The first three cards in the top strip pick their own subject, so anything CCIR prices can be
 read in BTC:
 
 | Card | Choose from | Range today |
@@ -158,9 +156,9 @@ read in BTC:
 | Rent | the 50/30/20 basket or any single chip | 10,117 (B300) to 19,231 (H100) GPU-hours per BTC |
 | Own | any of 11 cards in the residual table | 2.5 (H200 141GB) to 274.8 (V100 16GB) cards per BTC |
 | Produce | any of 79 models | 0.38B (gpt-5.5-pro) to 2.3T (GLM-OCR) output tokens per BTC |
-| Borrow | everything borrowed, secured only, or contingent guarantees | 11.5%, 6.6%, 8.1% of all Bitcoin |
+| Borrow | selected listed credit, secured only, or contingent guarantees; optional unsecured notes and convertibles | shown for the selected rows and dates |
 
-Each carries a help tooltip with what the number means and what it does not.
+The first three carry a help tooltip with what the number means and what it does not.
 The rent card offers only chips that resolve to exactly one series on the
 selected surface; A100 has two (40GB and 80GB carry separate ids) so it is
 filtered out rather than left in the list showing "n/a".
@@ -310,6 +308,15 @@ capture took the whole 30-day window plus first snapshots of the other three
 surfaces. The first Ornn capture took the live free window (from 2026-06-03).
 Once this has run for a while the record is longer than either publisher's, and
 the snapshot-only surfaces become series.
+
+**Credit archive boundary.** The 2026-08-19 and 2026-08-20 captures predate
+the credit parser corrections. Their recorded values can include tooltip text
+and incorrectly parsed amounts. They remain in the archive as originally
+captured and should not be used as corrected observations. The archive has
+no credit snapshots from 2026-09-26 through 2026-10-06 inclusive. Later
+snapshots do not reconstruct the missing daily states. Use a single as-of
+snapshot for a cross-sectional debt total; adding daily snapshots together
+would count the same instruments repeatedly.
 
 **DGX Spark** is a separate soft channel in the same script. Amazon Buy Box New
 for ASIN `B0FWJ16CCH` appends to `data/history/dgx_spark.csv`. Fetch/parse/

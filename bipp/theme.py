@@ -99,6 +99,11 @@ CSS = f"""<style>
   [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMarkdownContainer"]:has(.num) {{
     order: 1;
   }}
+  /* Streamlit gives every markdown block a -1rem bottom margin, meant to
+     cancel the trailing paragraph gap. A card's number, label and footer are
+     divs, so the margin ate the card's bottom padding and the footer ran into
+     the border. */
+  [data-testid="stMarkdownContainer"]:has(.num) {{ margin-bottom: 0 !important; }}
   /* Selectboxes: a quiet control, not the loudest thing in the card. */
   .stSelectbox div[data-baseweb="select"] > div {{
     background: transparent !important; border: none !important;
