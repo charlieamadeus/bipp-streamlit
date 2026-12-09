@@ -84,16 +84,22 @@ def test_population_helper_does_not_change_existing_debt_defaults():
 
 def test_nov9_tracker_population_reconciles_every_row_and_amount():
     archive = pd.read_csv(Path(__file__).parents[1] / "data/history/credit.csv")
-    # Fixed observation, independent of future daily snapshots appended here.
+    # Every stored row for one past date. The snapshot job ran twice that day:
+    # 143 rows at 00:39 UTC, which split 96 / 47 / 0, then 29 more at 23:05 UTC
+    # after CCIR republished, which split 21 / 5 / 3. The store keys a row on
+    # date, issuer and instrument, so 7 deals that CCIR relabelled between the
+    # two runs are stored twice. These figures anchor the split on real rows;
+    # they are not a debt total. store.append stamps the run date, so later
+    # snapshots add no rows to this date.
     frame = archive[pd.to_datetime(archive.as_of_date, utc=True).eq(
         pd.Timestamp("2026-11-09", tz="UTC"))]
     groups = btc.split_credit_population(frame)
-    assert [len(part) for part in groups] == [96, 47, 0]
+    assert [len(part) for part in groups] == [117, 52, 3]
     assert [part.size_musd.sum() for part in groups] == pytest.approx(
-        [268738.19, 74731.0, 0.0])
+        [317610.69, 77223.5, 109160.3])
     combined = pd.concat(groups).sort_index()
     pd.testing.assert_frame_equal(combined, frame.sort_index())
-    assert len(groups.unsecured_convertible.query("seniority == 'secured'")) == 2
+    assert len(groups.unsecured_convertible.query("seniority == 'secured'")) == 3
     assert len(groups.headline.query("seniority == 'unsecured'")) == 5
     notes = groups.unsecured_convertible.query("type == 'Credit facility'")
     assert notes.size_musd.sum() == 105.0

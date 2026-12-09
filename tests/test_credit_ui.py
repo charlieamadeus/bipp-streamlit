@@ -128,7 +128,9 @@ def test_normal_entry_handles_empty_or_undated_credit_without_live_calls(monkeyp
     credit = pd.DataFrame(columns=["type", "instrument", "seniority", "issued", "size_musd"])
     if issued is not None:
         credit.loc[0] = ["Loan", "Term loan", "secured", issued, 100.]
-    monkeypatch.setattr(app, "load_rates", lambda: panel)
+    # load_rates() returns (panel, archive_only). False is the normal entry:
+    # rates came from the feed, not from the saved copy used in an outage.
+    monkeypatch.setattr(app, "load_rates", lambda: (panel, False))
     monkeypatch.setattr(app, "load_btc_window", lambda *args: pd.DataFrame())
     monkeypatch.setattr(app.ccir, "select_surface", lambda *args, **kwargs: panel)
     monkeypatch.setattr(app.ccir, "build_basket", lambda *args: series)
