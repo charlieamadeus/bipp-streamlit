@@ -182,13 +182,13 @@ def test_guarantee_card_uses_guarantee_words_and_other_views_keep_theirs(monkeyp
     app.card_borrow(pd.DataFrame(), stack, "Contingent guarantees")
     assert GUARANTEE_NAME in captured[0]
     assert COMMITTED_NAME not in captured[0]
-    assert "2 dated listed guarantees; sum of issuance-day shares" in captured[0]
+    assert "2 dated listed guarantees; sum of issuance-day shares of Bitcoin market cap" in captured[0]
     assert "commitment" not in captured[0]
     for view in ["Core listed commitments", "Secured only"]:
         captured.clear()
         app.card_borrow(pd.DataFrame(), stack, view)
         assert COMMITTED_NAME in captured[0]
-        assert "2 dated listed commitments; sum of issuance-day shares" in captured[0]
+        assert "2 dated listed commitments; sum of issuance-day shares of Bitcoin market cap" in captured[0]
         assert "guarantee" not in captured[0]
     captured.clear()
     app.card_borrow(pd.DataFrame(), pd.DataFrame(), "Contingent guarantees")
@@ -246,7 +246,9 @@ def test_page_guarantees_view_says_guarantees_and_other_views_say_committed_cred
         assert [h.value for h in at.subheader][-1] == COMMITTED_NAME
         text = page_text(at)
         assert "Listed commitments since 2023, read two ways" in text
-        assert "1 dated listed commitments; sum of issuance-day shares" in text
+        assert any("Core excludes unsecured notes, convertible debt and contingent guarantees. "
+                   "Unsecured bank loans and credit lines stay in core." in c.value for c in at.caption)
+        assert "1 dated listed commitments; sum of issuance-day shares of Bitcoin market cap" in text
         assert "listed commitments with no principal run-off are" in text
         assert "guarantees, as listed" not in text.lower()
 
@@ -255,7 +257,7 @@ def test_page_guarantees_view_says_guarantees_and_other_views_say_committed_cred
     assert [h.value for h in at.subheader][-1] == GUARANTEE_NAME
     text = page_text(at)
     assert "CONTINGENT GUARANTEES, AS LISTED BY CCIR" in text.upper()
-    assert "1 dated listed guarantees; sum of issuance-day shares" in text
+    assert "1 dated listed guarantees; sum of issuance-day shares of Bitcoin market cap" in text
     assert "Listed guarantees since 2023, read two ways. Blue adds each guarantee's share" in text
     assert "assuming no run-off." in text
     assert f"{GUARANTEE_NAME}: <b>" in text

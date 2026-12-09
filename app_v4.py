@@ -298,7 +298,7 @@ def card_borrow(credit, stack, view: str = "") -> None:
                     unsafe_allow_html=True)
         return
     share = stack["share_at_issue"].sum()
-    foot = f"{len(stack)} dated listed {words['noun']}; sum of issuance-day shares"
+    foot = f"{len(stack)} dated listed {words['noun']}; sum of issuance-day shares of Bitcoin market cap"
     st.markdown(fact(f"{share * 100:,.1f}%", words["label"], foot),
                 unsafe_allow_html=True)
 
@@ -475,7 +475,7 @@ def main() -> None:
     st.caption(f"Credit card, chart and coverage use: {credit_view.lower()}"
                + (" plus secured convertible debt; unsecured instruments stay excluded." if include_unsecured and credit_view == "Secured only"
                   else " plus unsecured notes and convertible debt." if include_unsecured and credit_view == "Core listed commitments" else ".")
-               + " Core excludes unsecured notes, convertible debt and contingent guarantees. Listed collateral types vary; this is not a total of GPU-backed loans.")
+               + " Core excludes unsecured notes, convertible debt and contingent guarantees. Unsecured bank loans and credit lines stay in core. Listed collateral types vary; this is not a total of GPU-backed loans.")
     history = load_btc_long() if not selected_credit.empty else pd.Series(dtype=float)
     stack = btc_history.debt_in_btc(selected_credit, history, exclude_contingent=False) if not selected_credit.empty else pd.DataFrame()
 
@@ -678,7 +678,8 @@ intelligence. The card reports available prices; it does not establish a trend.
 notionals. It does not deduplicate amendments, incremental tranches, upsizes or
 refinancings into unique facilities. A listed-row total can overlap economically.
 The default core population excludes unsecured notes, all convertible debt and
-contingent guarantees. Unsecured notes and convertible debt can be added with
+contingent guarantees. Core still counts unsecured bank loans and credit lines;
+only unsecured notes and convertible debt are set apart. Unsecured notes and convertible debt can be added with
 an optional toggle, off by default. Guarantees have a separate view; the
 secured-only view also remains available. Its optional toggle admits secured
 convertibles while continuing to exclude unsecured instruments. Missing or

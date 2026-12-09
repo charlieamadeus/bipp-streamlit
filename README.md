@@ -146,9 +146,9 @@ The four cards cover rental hours, hardware, posted output-token prices and list
   and off by default; contingent guarantees have their own view. The remaining
   population includes multiple forms of financing and is not all GPU collateral.
 
-### The four cards are selectable
+### The first three cards are selectable
 
-Each card in the top strip picks its own subject, so anything CCIR prices can be
+The first three cards in the top strip pick their own subject, so anything CCIR prices can be
 read in BTC:
 
 | Card | Choose from | Range today |
@@ -158,7 +158,7 @@ read in BTC:
 | Produce | any of 79 models | 0.38B (gpt-5.5-pro) to 2.3T (GLM-OCR) output tokens per BTC |
 | Borrow | selected listed credit, secured only, or contingent guarantees; optional unsecured notes and convertibles | shown for the selected rows and dates |
 
-Each carries a help tooltip with what the number means and what it does not.
+The first three carry a help tooltip with what the number means and what it does not.
 The rent card offers only chips that resolve to exactly one series on the
 selected surface; A100 has two (40GB and 80GB carry separate ids) so it is
 filtered out rather than left in the list showing "n/a".
