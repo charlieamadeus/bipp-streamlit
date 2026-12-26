@@ -12432,7 +12432,7 @@ Claude Haiku 5.5,0.1,0.01,0.5,,none in record,first_party_posted,,,2026-12-26 00
 Claude Mythos 5.2,8.0,0.2,40.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,AN  Anthropic model table
 Claude Opus 5.6,4.0,0.2,20.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,AN  Anthropic model table
 Claude Sonnet 5.6,2.0,0.1,10.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,AN  Anthropic model table
-DeepSeek-V4.1-Flash-1017,0.3,,1.2,,,cross_provider_median,7,$0.29 – $1.25,2026-12-26 00:00:00+00:00,ST  stepfun
+DeepSeek-V4.1-Flash-1017,0.3,,1.2,,,cross_provider_median,7.0,$0.29 – $1.25,2026-12-26 00:00:00+00:00,ST  stepfun
 Ergo 1.0,1.0,0.03,3.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,"AM  Amazon Bedrock price list, global tier"
 GLM-4-32B-0414-128K,0.1,,0.1,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
 GLM-4.5-Air,0.2,0.03,1.1,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
@@ -12440,10 +12440,10 @@ GLM-4.5-AirX,1.1,0.22,4.5,,none in record,first_party_posted,,,2026-12-26 00:00:
 GLM-4.5-X,2.2,0.45,8.9,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
 GLM-4.6V,0.3,0.05,0.9,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
 GLM-4.6V-FlashX,0.04,0.0,0.4,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
-GLM-4.7,0.6,,2.2,,,cross_provider_median,5,$1.75 – $2.20,2026-12-26 00:00:00+00:00,ST  stepfun
-GLM-5,1.0,,3.2,,,cross_provider_median,5,$2.08 – $3.20,2026-12-26 00:00:00+00:00,ST  stepfun
-GLM-5.2,1.4,,4.4,,,cross_provider_median,6,$1.80 – $4.40,2026-12-26 00:00:00+00:00,ST  stepfun
-GLM-5.3-Flash,0.15,,0.5,,,cross_provider_median,6,$0.50 – $0.50,2026-12-26 00:00:00+00:00,ST  stepfun
+GLM-4.7,0.6,,2.2,,,cross_provider_median,5.0,$1.75 – $2.20,2026-12-26 00:00:00+00:00,ST  stepfun
+GLM-5,1.0,,3.2,,,cross_provider_median,5.0,$2.08 – $3.20,2026-12-26 00:00:00+00:00,ST  stepfun
+GLM-5.2,1.4,,4.4,,,cross_provider_median,6.0,$1.80 – $4.40,2026-12-26 00:00:00+00:00,ST  stepfun
+GLM-5.3-Flash,0.15,,0.5,,,cross_provider_median,6.0,$0.50 – $0.50,2026-12-26 00:00:00+00:00,ST  stepfun
 GLM-5.3-Flash,0.15,0.03,0.5,,2026-12-13 (-64%),first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
 GLM-5.3-FlashX,0.37,0.07,1.25,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
 GLM-5.3-FlashX-Legal,0.37,0.07,1.25,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
@@ -12451,9 +12451,9 @@ GLM-5.4,1.4,0.26,4.4,,none in record,first_party_posted,,,2026-12-26 00:00:00+00
 GLM-OCR,0.03,,0.03,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ZA  Z.AI model table
 Inkling 2 Mini,0.15,0.01,0.5,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,TM  Thinking Machines serverless inference
 Inkling 2 Small,0.3,0.03,1.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,TM  Thinking Machines serverless inference
-Kimi K3,3.0,,15.0,,,cross_provider_median,5,$14.25 – $18.75,2026-12-26 00:00:00+00:00,ST  stepfun
-Kimi K3.1 Pro,2.0,,10.0,,,cross_provider_median,5,$10.00 – $10.00,2026-12-26 00:00:00+00:00,ST  stepfun
-Llama 3.3 70B,0.71,,0.71,,,cross_provider_median,5,$0.40 – $0.72,2026-12-26 00:00:00+00:00,ST  stepfun
+Kimi K3,3.0,,15.0,,,cross_provider_median,5.0,$14.25 – $18.75,2026-12-26 00:00:00+00:00,ST  stepfun
+Kimi K3.1 Pro,2.0,,10.0,,,cross_provider_median,5.0,$10.00 – $10.00,2026-12-26 00:00:00+00:00,ST  stepfun
+Llama 3.3 70B,0.71,,0.71,,,cross_provider_median,5.0,$0.40 – $0.72,2026-12-26 00:00:00+00:00,ST  stepfun
 MiniMax-M3.1-Flash,0.15,0.01,0.6,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,MM  MiniMax standard tier
 MiniMax-M4,0.8,0.05,3.1,,was $1.20 on MiniMax-M3 ≤ 512k input tokens Permanent 50% off (+158%),first_party_posted,,,2026-12-26 00:00:00+00:00,MM  MiniMax standard tier
 MiniMax-M4-Highspeed,1.6,0.1,6.2,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,MM  MiniMax standard tier
@@ -12463,10 +12463,10 @@ Nova Premier,2.5,0.63,12.5,,none in record,first_party_posted,,,2026-12-26 00:00
 Nova Pro,0.8,0.2,3.2,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,"AM  Amazon Bedrock price list, global tier"
 Nova Pro Latency Optimized,1.0,,4.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,"AM  Amazon Bedrock price list, global tier"
 chat-latest,5.0,0.5,30.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,OA  OpenAI standard tier
-deepseek-ai/DeepSeek-V4-Flash-0731,0.28,,0.76,,,cross_provider_median,6,$0.18 – $1.32,2026-12-26 00:00:00+00:00,ST  stepfun
-deepseek-ai/DeepSeek-V4-Pro,1.6,,3.2,,,cross_provider_median,5,$2.60 – $3.96,2026-12-26 00:00:00+00:00,ST  stepfun
-deepseek-ai/DeepSeek-V4.1-Flash,0.22,,0.9,,,cross_provider_median,7,$0.42 – $1.20,2026-12-26 00:00:00+00:00,ST  stepfun
-deepseek-ai/DeepSeek-V4.1-Flash-1214,0.15,,0.6,,,cross_provider_median,7,$0.29 – $1.20,2026-12-26 00:00:00+00:00,ST  stepfun
+deepseek-ai/DeepSeek-V4-Flash-0731,0.28,,0.76,,,cross_provider_median,6.0,$0.18 – $1.32,2026-12-26 00:00:00+00:00,ST  stepfun
+deepseek-ai/DeepSeek-V4-Pro,1.6,,3.2,,,cross_provider_median,5.0,$2.60 – $3.96,2026-12-26 00:00:00+00:00,ST  stepfun
+deepseek-ai/DeepSeek-V4.1-Flash,0.22,,0.9,,,cross_provider_median,7.0,$0.42 – $1.20,2026-12-26 00:00:00+00:00,ST  stepfun
+deepseek-ai/DeepSeek-V4.1-Flash-1214,0.15,,0.6,,,cross_provider_median,7.0,$0.29 – $1.20,2026-12-26 00:00:00+00:00,ST  stepfun
 deepseek-flash,0.3,0.01,1.2,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,DS  DeepSeek standard price
 deepseek-v4-pro,1.32,0.04,3.96,,2026-08-17 (355%),first_party_posted,,,2026-12-26 00:00:00+00:00,DS  DeepSeek standard price
 deepseek-v4.1-flash,0.15,0.0,0.6,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ST  stepfun
@@ -12503,8 +12503,8 @@ gpt-6.2-sol-healthcare,2.0,0.1,10.0,,none in record,first_party_posted,,,2026-12
 gpt-6.3-astra,8.0,0.4,40.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,OA  OpenAI standard tier
 gpt-6.3-astra-healthcare,8.0,0.4,40.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,OA  OpenAI standard tier
 gpt-6.3-astra-law,8.0,0.4,40.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,OA  OpenAI standard tier
-gpt-oss-120b,0.1,,0.59,,,cross_provider_median,7,$0.17 – $0.75,2026-12-26 00:00:00+00:00,ST  stepfun
-gpt-oss-20b,0.05,,0.18,,,cross_provider_median,5,$0.14 – $0.30,2026-12-26 00:00:00+00:00,ST  stepfun
+gpt-oss-120b,0.1,,0.59,,,cross_provider_median,7.0,$0.17 – $0.75,2026-12-26 00:00:00+00:00,ST  stepfun
+gpt-oss-20b,0.05,,0.18,,,cross_provider_median,5.0,$0.14 – $0.30,2026-12-26 00:00:00+00:00,ST  stepfun
 gpt-rosalind-discovery,5.0,0.5,25.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,OA  OpenAI standard tier
 gpt-rosalind-research,5.0,0.5,25.0,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,OA  OpenAI standard tier
 grok-4.20-0309-non-reasoning,1.25,0.2,2.5,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,XA  xAI model catalog
@@ -12541,5 +12541,5 @@ step-1o-turbo-vision,0.37,0.07,1.2,,none in record,first_party_posted,,,2026-12-
 step-3.7-flash,0.2,0.04,1.21,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ST  stepfun
 step-5,1.05,0.1,2.99,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ST  stepfun
 step-5-preview,1.05,0.1,2.99,,none in record,first_party_posted,,,2026-12-26 00:00:00+00:00,ST  stepfun
-zai-org/GLM-5.3,1.4,,4.4,,,cross_provider_median,7,$2.50 – $8.80,2026-12-26 00:00:00+00:00,ST  stepfun
-zai-org/GLM-5.4,1.4,,4.4,,,cross_provider_median,5,$3.74 – $4.40,2026-12-26 00:00:00+00:00,ST  stepfun
+zai-org/GLM-5.3,1.4,,4.4,,,cross_provider_median,7.0,$2.50 – $8.80,2026-12-26 00:00:00+00:00,ST  stepfun
+zai-org/GLM-5.4,1.4,,4.4,,,cross_provider_median,5.0,$3.74 – $4.40,2026-12-26 00:00:00+00:00,ST  stepfun
