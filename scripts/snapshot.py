@@ -10,7 +10,10 @@ prices and debt with no history at all. Ornn's public compute index keeps a
 trailing three months. Every day this does not run is a day that eventually
 cannot be recovered.
 
-Any failure (rates, ornn, hardware, tokens, credit) returns 1.
+Any failure (ornn, hardware, tokens, credit, or an unexpected rates error)
+returns 1. One known state does not: CCIR withdrew its rates CSV after
+2026-11-06 and now answers with a web page. That prints a GitHub warning on
+every run and returns 0, so a red run means something new broke.
 """
 
 from __future__ import annotations
@@ -36,11 +39,14 @@ ORNN_COLUMNS = ["as_of_date", "h100", "h200", "b200"]
 def main() -> int:
     results: dict[str, dict[str, int]] = {}
     failures: list[str] = []
+    notices: list[str] = []
 
     try:
         panel = ccir.load_panel(ccir.fetch_catalog(), ccir.fetch_history())
         columns = [c for c in RATE_COLUMNS if c in panel.columns]
         results["rates"] = store.append("rates", panel[columns])
+    except ccir.RatesWithdrawn as exc:
+        notices.append(f"rates: {exc} Archive ends 2026-11-06.")
     except Exception as exc:  # noqa: BLE001
         failures.append(f"rates: {exc}")
 
@@ -68,6 +74,9 @@ def main() -> int:
 
     print()
     print(store.coverage().to_string(index=False))
+
+    for notice in notices:
+        print(f"::warning title=Known feed closure::{notice}")
 
     if failures:
         print()
